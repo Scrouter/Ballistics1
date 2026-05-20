@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Баллистика — симулятор</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@400;700&family=Manrope:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <style>
+        :root {
+            --bg: #0e0f11;
+            --surface: #16181c;
+            --border: #272b32;
+            --border-light: #313640;
+            --text: #e8eaed;
+            --muted: #6b7280;
+            --accent: #f0c040;
+            --accent2: #4af;
+            --danger: #f05;
+            --green: #3c9;
+            --mono: 'JetBrains Mono', monospace;
+            --sans: 'Manrope', sans-serif;
+            --display: 'Unbounded', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            font-size: 14px;
+        }
+
+        /* ── TOP BAR ── */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            height: 52px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .topbar-logo {
+            font-family: var(--display);
+            font-size: 13px;
+            letter-spacing: .04em;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+        .topbar-logo span { color: var(--muted); font-size: 11px; margin-left: 10px; font-family: var(--mono); text-transform: none; letter-spacing: 0; }
+
+        .nav-tabs {
+            display: flex;
+            gap: 2px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 3px;
+        }
+        .nav-tab {
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 5px 16px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all .15s;
+            letter-spacing: .03em;
+        }
+        .nav-tab:hover { color: var(--text); }
+        .nav-tab.active {
+            background: var(--border-light);
+            color: var(--text);
+        }
+
+        .topbar-right {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        /* ── TAB CONTENT ── */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* ── SIMULATOR LAYOUT ── */
+        .sim-layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            height: calc(100vh - 52px);
+        }
+
+        /* ── SIDEBAR ── */
+        .sidebar {
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            background: var(--surface);
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--border-light); }
+
+        .sidebar-section {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .sidebar-section:last-child { border-bottom: none; }
+
+        .section-label {
+            font-family: var(--mono);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+
+        .param-row {
+            margin-bottom: 14px;
+        }
+        .param-row:last-child { margin-bottom: 0; }
+
+        .param-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 6px;
+        }
+        .param-name {
+            font-size: 12px;
+            color: var(--text);
+            font-weight: 500;
+        }
+        .param-value {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--accent);
+            min-width: 48px;
+            text-align: right;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 2px;
+            background: var(--border-light);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: transform .1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        input[type=color] {
+            width: 28px;
+            height: 28px;
+            border: 1px solid var(--border-light);
+            border-radius: 4px;
+            cursor: pointer;
+            background: none;
+            padding: 1px;
+        }
+        .color-hex {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        /* toggle */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .toggle-label { font-size: 12px; color: var(--text); }
+        .toggle {
+            width: 36px;
+            height: 20px;
+            background: var(--border-light);
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            position: relative;
+            transition: background .2s;
+        }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: var(--muted);
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: all .2s;
+        }
+        .toggle.on { background: var(--accent); }
+        .toggle.on::after { left: 19px; background: #000; }
+
+        /* buttons */
+        .btn-row { display: flex; gap: 8px; }
+        .btn {
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 8px 12px;
+            border: 1px solid var(--border-light);
+            background: transparent;
+            color: var(--text);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all .15s;
+            flex: 1;
+            text-align: center;
+            letter-spacing: .02em;
+        }
+        .btn:hover { border-color: var(--text); }
+        .btn.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+        .btn.primary:hover { background: #ffda6a; border-color: #ffda6a; }
+        .btn.danger { border-color: var(--danger); color: var(--danger); }
+        .btn.danger:hover { background: var(--danger); color: #fff; }
+
+        /* preview stats */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .stat-cell {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 8px;
+        }
+        .stat-cell-label {
+            font-family: var(--mono);
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+            margin-bottom: 3px;
+        }
+        .stat-cell-value {
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--accent2);
+        }
+
+        /* ── CANVAS AREA ── */
+        .canvas-area {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .canvas-wrapper {
+            flex: 1;
+            position: relative;
+            background: #080a0d;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .coords-overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--accent);
+            background: rgba(0,0,0,.7);
+            padding: 4px 12px;
+            border-radius: 2px;
+            border: 1px solid var(--border);
+            display: none;
+            white-space: nowrap;
+        }
+
+        /* ── PROJECTILE LIST ── */
+        .projectile-list-bar {
+            border-top: 1px solid var(--border);
+            max-height: 180px;
+            overflow-y: auto;
+            background: var(--surface);
+        }
+        .projectile-list-bar::-webkit-scrollbar { height: 4px; width: 4px; }
+        .projectile-list-bar::-webkit-scrollbar-thumb { background: var(--border-light); }
+
+        .plist-header {
+            padding: 8px 16px;
+            font-family: var(--mono);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+        }
+        .plist-items { padding: 0; }
+        .p-item {
+            display: grid;
+            grid-template-columns: 14px 1fr auto auto auto auto;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 11px;
+        }
+        .p-item:last-child { border-bottom: none; }
+        .p-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .p-info { color: var(--text); }
+        .p-info span { color: var(--muted); }
+        .p-stat { color: var(--accent2); }
+        .p-btn {
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 3px 8px;
+            border: 1px solid var(--border-light);
+            background: transparent;
+            color: var(--muted);
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all .1s;
+        }
+        .p-btn:hover { color: var(--text); border-color: var(--text); }
+        .p-btn.active { color: var(--green); border-color: var(--green); }
+        .p-btn.rm { color: var(--danger); border-color: transparent; }
+        .p-btn.rm:hover { border-color: var(--danger); }
+
+        /* ── TOOLTIP ── */
+        .tooltip {
+            position: fixed;
+            background: var(--surface);
+            border: 1px solid var(--border-light);
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            line-height: 1.8;
+            box-shadow: 0 8px 24px rgba(0,0,0,.5);
+            min-width: 180px;
+        }
+        .tooltip-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+            margin-bottom: 6px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+        .tooltip-row { display: flex; justify-content: space-between; gap: 16px; }
+        .tooltip-row span:first-child { color: var(--muted); }
+        .tooltip-row span:last-child { color: var(--text); }
+
+        /* ── MATHJAX / FORMULA OVERRIDES ── */
+        .theory-page {
+            font-family: 'STIX Two Text', 'Georgia', serif;
+            font-size: 15px;
+            line-height: 1.75;
+            color: #d4d8de;
+        }
+        .theory-page h1 {
+            font-family: var(--display);
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+            letter-spacing: .01em;
+        }
+        .theory-page .sub {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 48px;
+        }
+        .t-section p {
+            font-family: 'STIX Two Text', 'Georgia', serif;
+            color: #9aa0ab;
+            line-height: 1.75;
+            font-size: 15px;
+        }
+        .formula-block .f {
+            font-family: 'STIX Two Text', Georgia, serif;
+            font-size: 16px;
+            color: var(--text);
+            padding: 4px 0;
+            overflow-x: auto;
+        }
+        /* MathJax display equations — center them nicely */
+        .formula-block .MJX-TEX, .formula-block mjx-container {
+            margin: 0 !important;
+        }
+        mjx-container[display="true"] {
+            margin: 0.3em 0 !important;
+        }
+        .formula-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            padding: 14px 20px 10px;
+            margin: 12px 0;
+            border-radius: 0 4px 4px 0;
+        }
+        .col-card li {
+            font-family: 'STIX Two Text', Georgia, serif;
+            font-size: 14px;
+            color: var(--muted);
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            line-height: 1.7;
+        }
+        .def-list li {
+            font-family: 'STIX Two Text', Georgia, serif;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .note-box {
+            font-family: 'STIX Two Text', Georgia, serif;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        .t-section h3 {
+            font-family: var(--sans);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            margin: 28px 0 10px;
+            letter-spacing: 0.01em;
+        }
+        /* MathJax color fix for dark theme */
+        mjx-container svg { color: var(--text); }
+        .MathJax { color: var(--text) !important; }
+
+        /* ── THEORY TAB ── */
+        .theory-page {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 48px 40px 80px;
+        }
+        .theory-page h1 {
+            font-family: var(--display);
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+            letter-spacing: .01em;
+        }
+        .theory-page .sub {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 48px;
+        }
+
+        .t-section {
+            margin-bottom: 48px;
+        }
+        .t-section h2 {
+            font-family: var(--mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            color: var(--accent);
+            margin-bottom: 20px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .t-section h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            margin: 24px 0 12px;
+        }
+        .t-section p {
+            color: var(--muted);
+            line-height: 1.7;
+            font-size: 13px;
+        }
+
+        .def-list { list-style: none; }
+        .def-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+        .def-list li:last-child { border-bottom: none; }
+        .def-list li strong {
+            color: var(--text);
+            font-weight: 600;
+            font-family: var(--mono);
+            font-size: 12px;
+            display: inline-block;
+            min-width: 180px;
+            margin-right: 8px;
+        }
+
+        .formula-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            padding: 16px 20px;
+            margin: 12px 0;
+            border-radius: 0 4px 4px 0;
+        }
+        .formula-block .f {
+            font-family: var(--mono);
+            font-size: 15px;
+            color: var(--text);
+        }
+        .formula-block .fd {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .formula-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .formula-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin: 12px 0;
+        }
+        .col-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 16px;
+        }
+        .col-card h4 {
+            font-family: var(--mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--accent2);
+            margin-bottom: 10px;
+        }
+        .col-card ul { list-style: none; }
+        .col-card li {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+            padding: 5px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .col-card li:last-child { border-bottom: none; }
+
+        .note-box {
+            background: rgba(240,192,64,.06);
+            border: 1px solid rgba(240,192,64,.2);
+            border-radius: 4px;
+            padding: 14px 16px;
+            margin: 14px 0;
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+        .note-box strong { color: var(--accent); font-weight: 600; }
+
+        .example-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 16px;
+            margin: 12px 0;
+        }
+        .example-block h4 {
+            font-family: var(--mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--accent2);
+            margin-bottom: 10px;
+        }
+        .example-block p { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+        .example-code {
+            font-family: 'STIX Two Text', Georgia, serif;
+            font-size: 15px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--accent2);
+            padding: 6px 20px 2px;
+            border-radius: 0 3px 3px 0;
+            line-height: 1.5;
+            color: var(--text);
+            margin: 8px 0;
+        }
+        .example-step {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--accent2);
+            padding: 4px 20px 0px;
+            border-radius: 0 3px 3px 0;
+            margin: 8px 0;
+            overflow-x: auto;
+        }
+        /* KaTeX display containers */
+        .dm {
+            padding: 4px 0 2px;
+            overflow-x: visible;
+            text-align: center;
+        }
+        .dm .katex-display { margin: 0.2em 0; }
+        /* KaTeX inline */
+        .im { display: inline; }
+        /* KaTeX color */
+        .katex { color: var(--text) !important; font-size: 1.05em; }
+        .formula-block .katex { font-size: 1em; }
+
+        /* ── TASKS ── */
+        .tasks-section { margin-top: 48px; }
+        .tasks-section h2 {
+            font-family: var(--mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            color: var(--accent);
+            margin-bottom: 20px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .task-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+        .task-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            cursor: pointer;
+        }
+        .task-num {
+            font-family: var(--mono);
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--muted);
+            min-width: 60px;
+        }
+        .task-question {
+            font-size: 13px;
+            color: var(--text);
+            flex: 1;
+            line-height: 1.5;
+        }
+        .task-toggle {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+        .task-body {
+            display: none;
+            border-top: 1px solid var(--border);
+            padding: 16px;
+        }
+        .task-body.open { display: block; }
+        .task-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .task-input {
+            font-family: var(--mono);
+            font-size: 13px;
+            background: var(--bg);
+            border: 1px solid var(--border-light);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 3px;
+            flex: 1;
+            outline: none;
+        }
+        .task-input:focus { border-color: var(--accent); }
+        .task-check {
+            font-family: var(--mono);
+            font-size: 11px;
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .task-check:hover { background: #ffda6a; }
+        .task-result {
+            font-family: var(--mono);
+            font-size: 12px;
+            padding: 8px 12px;
+            border-radius: 3px;
+            margin-bottom: 8px;
+        }
+        .task-result.correct { background: rgba(51,204,153,.1); color: var(--green); border: 1px solid rgba(51,204,153,.3); }
+        .task-result.incorrect { background: rgba(255,0,85,.1); color: var(--danger); border: 1px solid rgba(255,0,85,.3); }
+        .task-solution-btn {
+            font-family: var(--mono);
+            font-size: 11px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 6px 14px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .task-solution-btn:hover { color: var(--text); border-color: var(--border-light); }
+        .task-solution-content {
+            display: none;
+            margin-top: 10px;
+            font-family: var(--mono);
+            font-size: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 12px 14px;
+            border-radius: 3px;
+            color: var(--text);
+            line-height: 1.9;
+        }
+        .task-solution-content.open { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div class="topbar-logo">Ballistics <span>v2.1 — физический симулятор</span></div>
+    <div class="nav-tabs">
+        <button class="nav-tab active" onclick="switchTab('sim', this)">Симулятор</button>
+        <button class="nav-tab" onclick="switchTab('theory', this)">Теория</button>
+    </div>
+    <div class="topbar-right" id="simTime">t = 0.00 s</div>
+</div>
+
+<!-- ════════════ SIMULATOR ════════════ -->
+<div id="tab-sim" class="tab-content active">
+<div class="sim-layout">
+
+    <div class="sidebar">
+
+        <div class="sidebar-section">
+            <div class="section-label">Параметры снаряда</div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Скорость</span>
+                    <span class="param-value" id="vV">30 м/с</span>
+                </div>
+                <input type="range" id="velocity" min="5" max="100" value="30" step="1">
+            </div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Угол</span>
+                    <span class="param-value" id="aV">45°</span>
+                </div>
+                <input type="range" id="angle" min="1" max="89" value="45" step="1">
+            </div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Гравитация</span>
+                    <span class="param-value" id="gV">9.8 м/с²</span>
+                </div>
+                <input type="range" id="gravity" min="0.5" max="25" value="9.8" step="0.1">
+            </div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Масса</span>
+                    <span class="param-value" id="mV">1.0 кг</span>
+                </div>
+                <input type="range" id="mass" min="0.1" max="10" value="1.0" step="0.1">
+            </div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Нач. высота</span>
+                    <span class="param-value" id="hV">0 м</span>
+                </div>
+                <input type="range" id="initialHeight" min="0" max="100" value="0" step="1">
+            </div>
+
+            <div class="param-row">
+                <div class="param-header">
+                    <span class="param-name">Цвет</span>
+                    <span class="color-hex" id="colorHex">#f0c040</span>
+                </div>
+                <div class="color-row">
+                    <input type="color" id="projectileColor" value="#f0c040">
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="section-label">Сопротивление воздуха</div>
+            <div class="toggle-row">
+                <span class="toggle-label">Включить</span>
+                <button class="toggle" id="dragToggle" onclick="toggleDrag()"></button>
+            </div>
+            <div id="dragCoeffSection" style="display:none">
+                <div class="param-row">
+                    <div class="param-header">
+                        <span class="param-name">Коэффициент k</span>
+                        <span class="param-value" id="dV">0.10</span>
+                    </div>
+                    <input type="range" id="dragCoefficient" min="0.01" max="0.5" value="0.1" step="0.01">
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="section-label">Управление</div>
+            <div class="btn-row" style="margin-bottom:8px">
+                <button class="btn primary" id="addBtn">▶ Старт</button>
+            </div>
+            <div class="btn-row" style="margin-bottom:8px">
+                <button class="btn" id="pauseAllBtn">⏸ Пауза</button>
+                <button class="btn" id="resumeAllBtn">▶ Продолжить</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn danger" id="clearBtn">Очистить</button>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="section-label">Предпросмотр</div>
+            <div class="stat-grid">
+                <div class="stat-cell">
+                    <div class="stat-cell-label">Дальность</div>
+                    <div class="stat-cell-value" id="pvRange">—</div>
+                </div>
+                <div class="stat-cell">
+                    <div class="stat-cell-label">Высота</div>
+                    <div class="stat-cell-value" id="pvHeight">—</div>
+                </div>
+                <div class="stat-cell">
+                    <div class="stat-cell-label">Время</div>
+                    <div class="stat-cell-value" id="pvTime">—</div>
+                </div>
+                <div class="stat-cell">
+                    <div class="stat-cell-label">Vx</div>
+                    <div class="stat-cell-value" id="pvVx">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="canvas-area">
+        <div class="canvas-wrapper">
+            <canvas id="c"></canvas>
+            <div class="coords-overlay" id="coordsBar"></div>
+        </div>
+        <div class="projectile-list-bar">
+            <div class="plist-header">Активные снаряды — клавиши ← → для трекинга</div>
+            <div class="plist-items" id="pList"></div>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<!-- ════════════ THEORY ════════════ -->
+<div id="tab-theory" class="tab-content">
+<div class="theory-page">
+
+<h1>Теория баллистики</h1>
+<div class="sub">Кинематика тела, брошенного под углом к горизонту</div>
+
+<div class="t-section">
+  <h2>Основные понятия</h2>
+  <ul class="def-list">
+    <li><strong>Баллистика</strong> — наука о движении тел в гравитационном поле</li>
+    <li><strong>Траектория</strong> — линия, описываемая центром масс тела</li>
+    <li><strong>Дальность</strong> <span class="im" data-tex="L"></span> — горизонтальное расстояние до точки падения</li>
+    <li><strong>Высота</strong> <span class="im" data-tex="H"></span> — максимальная вертикальная координата</li>
+    <li><strong>Время полёта</strong> <span class="im" data-tex="T"></span> — полная продолжительность движения</li>
+    <li><strong>Угол бросания</strong> <span class="im" data-tex="&#92;alpha"></span> — угол между <span class="im" data-tex="v_0"></span> и горизонталью</li>
+    <li><strong>Начальная высота</strong> <span class="im" data-tex="h_0"></span> — высота точки бросания</li>
+  </ul>
+</div>
+
+<div class="t-section">
+  <h2>Кинематика</h2>
+  <p>Движение разлагается на два независимых компонента:</p>
+  <div class="two-col" style="margin-top:14px">
+    <div class="col-card">
+      <h4>Горизонталь</h4>
+      <ul>
+        <li>Равномерное <span class="im" data-tex="(a_x = 0)"></span></li>
+        <li><span class="im" data-tex="v_x = v_0 &#92;cos&#92;alpha = &#92;mathrm{const}"></span></li>
+        <li><span class="im" data-tex="x = v_0 &#92;cos&#92;alpha &#92;cdot t"></span></li>
+      </ul>
+    </div>
+    <div class="col-card">
+      <h4>Вертикаль</h4>
+      <ul>
+        <li>Равноускоренное <span class="im" data-tex="(a_y = -g)"></span></li>
+        <li><span class="im" data-tex="v_y = v_0 &#92;sin&#92;alpha - g&#92;,t"></span></li>
+        <li><span class="im" data-tex="y = h_0 + v_0 &#92;sin&#92;alpha &#92;cdot t - &#92;tfrac{g&#92;,t^2}{2}"></span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="note-box">
+    <strong>Принцип независимости движений:</strong> горизонтальная и вертикальная составляющие не влияют друг на друга.
+  </div>
+</div>
+
+<div class="t-section">
+  <h2>Уравнения движения</h2>
+  <div class="formula-block">
+    <div class="dm" data-tex="x = v_0 &#92;cos&#92;alpha &#92;cdot t"></div>
+    <div class="fd">координата X</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="y = h_0 + v_0 &#92;sin&#92;alpha &#92;cdot t - &#92;dfrac{g&#92;,t^2}{2}"></div>
+    <div class="fd">координата Y</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="v_x = v_0 &#92;cos&#92;alpha"></div>
+    <div class="fd">горизонтальная скорость (постоянна)</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="v_y = v_0 &#92;sin&#92;alpha - g&#92;,t"></div>
+    <div class="fd">вертикальная скорость</div>
+  </div>
+  <h3>Уравнение траектории (параметр <span class="im" data-tex="t"></span> исключён)</h3>
+  <div class="formula-block">
+    <div class="dm" data-tex="y = h_0 + x&#92;tan&#92;alpha - &#92;dfrac{g&#92;,x^2}{2&#92;,v_0^2&#92;cos^2&#92;alpha}"></div>
+    <div class="fd">парабола</div>
+  </div>
+</div>
+
+<div class="t-section">
+  <h2>Ключевые параметры</h2>
+  <h3>Время полёта</h3>
+  <div class="formula-block">
+    <div class="dm" data-tex="T = &#92;dfrac{v_0 &#92;sin&#92;alpha + &#92;sqrt{v_0^2 &#92;sin^2&#92;alpha + 2g&#92;,h_0}}{g}"></div>
+    <div class="fd">общая формула</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="T = &#92;dfrac{2&#92;,v_0 &#92;sin&#92;alpha}{g}"></div>
+    <div class="fd">при <span class="im" data-tex="h_0 = 0"></span></div>
+  </div>
+  <h3>Дальность полёта</h3>
+  <div class="formula-block">
+    <div class="dm" data-tex="L = v_0 &#92;cos&#92;alpha &#92;cdot T"></div>
+    <div class="fd">через время полёта</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="L = &#92;dfrac{v_0^2 &#92;sin 2&#92;alpha}{g}"></div>
+    <div class="fd">при <span class="im" data-tex="h_0 = 0"></span></div>
+  </div>
+  <h3>Максимальная высота</h3>
+  <div class="formula-block">
+    <div class="dm" data-tex="H = h_0 + &#92;dfrac{v_0^2 &#92;sin^2&#92;alpha}{2g}"></div>
+  </div>
+  <div class="note-box">
+    <strong>Важно:</strong> при <span class="im" data-tex="h_0 = 0"></span> максимальная дальность достигается при <span class="im" data-tex="&#92;alpha = 45°"></span> и равна <span class="im" data-tex="L_{&#92;max} = v_0^2 / g"></span>
+  </div>
+</div>
+
+<div class="t-section">
+  <h2>Энергия</h2>
+  <div class="formula-block">
+    <div class="dm" data-tex="E_k = &#92;dfrac{m&#92;,v^2}{2}"></div>
+    <div class="fd">кинетическая энергия</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="E_p = m&#92;,g&#92;,y"></div>
+    <div class="fd">потенциальная энергия</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="E = E_k + E_p = &#92;mathrm{const}"></div>
+    <div class="fd">закон сохранения (без сопротивления воздуха)</div>
+  </div>
+</div>
+
+<div class="t-section">
+  <h2>Сопротивление воздуха</h2>
+  <p>В реальных условиях сила сопротивления изменяет траекторию.</p>
+  <div class="formula-block">
+    <div class="dm" data-tex="F = -k&#92;,v"></div>
+    <div class="fd">линейная модель; <span class="im" data-tex="k"></span> — коэффициент сопротивления</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="a_x = -&#92;dfrac{k}{m}&#92;,v_x"></div>
+    <div class="fd">горизонтальное ускорение (торможение)</div>
+  </div>
+  <div class="formula-block">
+    <div class="dm" data-tex="a_y = -g - &#92;dfrac{k}{m}&#92;,v_y"></div>
+    <div class="fd">вертикальное ускорение</div>
+  </div>
+</div>
+
+<div class="t-section">
+  <h2>Примеры</h2>
+  <div class="example-block">
+    <h4>Пример 1 — пушка</h4>
+    <p><span class="im" data-tex="v_0 = 100"></span> м/с, <span class="im" data-tex="&#92;alpha = 30°"></span>, <span class="im" data-tex="h_0 = 0"></span>, <span class="im" data-tex="g = 9{,}8"></span> м/с²</p>
+    <div class="example-step"><div class="dm" data-tex="T = &#92;dfrac{2 &#92;cdot 100 &#92;cdot &#92;sin 30°}{9{,}8} = 10{,}20 &#92;text{ с}"></div></div>
+    <div class="example-step"><div class="dm" data-tex="L = 100 &#92;cdot &#92;cos 30° &#92;cdot 10{,}20 = 883{,}3 &#92;text{ м}"></div></div>
+    <div class="example-step"><div class="dm" data-tex="H = &#92;dfrac{(100 &#92;cdot &#92;sin 30°)^2}{2 &#92;cdot 9{,}8} = 127{,}6 &#92;text{ м}"></div></div>
+  </div>
+  <div class="example-block">
+    <h4>Пример 2 — бросок с высоты</h4>
+    <p><span class="im" data-tex="v_0 = 20"></span> м/с, <span class="im" data-tex="&#92;alpha = 60°"></span>, <span class="im" data-tex="h_0 = 50"></span> м, <span class="im" data-tex="g = 9{,}8"></span> м/с²</p>
+    <div class="example-step"><div class="dm" data-tex="v_{0y} = 20 &#92;cdot &#92;sin 60° = 17{,}32 &#92;text{ м/с}"></div></div>
+    <div class="example-step"><div class="dm" data-tex="D = v_{0y}^2 + 2g&#92;,h_0 = 300{,}0 + 980 = 1280"></div></div>
+    <div class="example-step"><div class="dm" data-tex="T = &#92;dfrac{v_{0y} + &#92;sqrt{D}}{g} = &#92;dfrac{17{,}32 + 35{,}78}{9{,}8} = 5{,}42 &#92;text{ с}"></div></div>
+  </div>
+</div>
+
+<div class="tasks-section">
+  <h2>Задачи для самопроверки</h2>
+  <div id="taskList"></div>
+</div>
+
+</div>
+</div>
+
+<!-- tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ════ TASKS DATA ════
+const TASKS = [
+    { q: "Мяч брошен со скоростью 15 м/с под углом 40° к горизонту. Найдите время полёта (g = 10 м/с²).", unit:"T (с)", ans:['1.93'], sol:"T = 2·v₀·sin(α)/g = 2·15·0.643/10 = 1.93 с" },
+    { q: "Тот же бросок. Найдите дальность полёта (g = 10 м/с²).", unit:"L (м)", ans:['22.2'], sol:"L = v₀·cos(α)·T = 15·0.766·1.93 = 22.2 м" },
+    { q: "Снаряд выпущен со скоростью 50 м/с под углом 60°. Найдите максимальную высоту (g = 9.8 м/с²).", unit:"H (м)", ans:['95.7'], sol:"H = (v₀·sin α)²/(2g) = (50·0.866)²/19.6 = 95.7 м" },
+    { q: "Тело брошено с h₀ = 20 м со скоростью 30 м/с под углом 30°. Полное время полёта (g = 10 м/с²)?", unit:"T (с)", ans:['4.0','4'], sol:"T = (15 + √(225+400))/10 = 4.0 с" },
+    { q: "При какой скорости дальность при α = 45° составит 1 км? (g = 10 м/с²)", unit:"v₀ (м/с)", ans:['100'], sol:"v₀ = √(L·g) = √(1000·10) = 100 м/с" },
+    { q: "Камень брошен под углом 60°. Через 2 с скорость направлена под 30°. Нач. скорость (g = 10 м/с²)?", unit:"v₀ (м/с)", ans:['34.6'], sol:"v₀ = 20/(0.866−0.289) = 34.6 м/с" },
+    { q: "Снаряд выпущен под углом 30°. H_max = 50 м. Дальность (g = 10 м/с²)?", unit:"L (м)", ans:['346'], sol:"v₀² = 50·20/0.25 = 4000\nL = 4000·0.866/10 = 346 м" },
+    { q: "Через 1 с после броска скорость тела = 20 м/с и горизонтальна. Нач. скорость (g = 10 м/с²)?", unit:"v₀ (м/с)", ans:['22.4'], sol:"v₀ = √(20²+10²) = 22.4 м/с" },
+    { q: "С башни h = 30 м брошен камень v₀ = 20 м/с, α = 45°. Дальность (g = 10 м/с²)?", unit:"L (м)", ans:['60.0','60'], sol:"L = 14.14·(14.14+√800)/10 = 60.0 м" },
+    { q: "Два тела с одинаковыми v₀ под углами α и (90°−α). Отношение дальностей (h₀=0)?", unit:"L₁/L₂", ans:['1'], sol:"L₁/L₂ = sin(2α)/sin(180°−2α) = 1" },
+];
+
+(function buildTasks() {
+    const list = document.getElementById('taskList');
+    TASKS.forEach((t,i) => {
+        const el = document.createElement('div');
+        el.className = 'task-item';
+        el.innerHTML = `
+            <div class="task-header" onclick="toggleTask(${i})">
+                <span class="task-num">Задача ${i+1}</span>
+                <span class="task-question">${t.q}</span>
+                <span class="task-toggle" id="tt${i}">+</span>
+            </div>
+            <div class="task-body" id="tb${i}">
+                <div class="task-input-row">
+                    <input class="task-input" id="ti${i}" placeholder="${t.unit}" oninput="this.value=this.value.replace(/[^0-9.,-]/g,'')">
+                    <button class="task-check" onclick="checkTask(${i})">Проверить</button>
+                </div>
+                <div class="task-result" id="tr${i}" style="display:none"></div>
+                <button class="task-solution-btn" onclick="toggleSol(${i})">Показать решение</button>
+                <div class="task-solution-content" id="ts${i}">${t.sol}</div>
+            </div>
+        `;
+        list.appendChild(el);
+    });
+})();
+
+function toggleTask(i) {
+    const b = document.getElementById('tb'+i);
+    const t = document.getElementById('tt'+i);
+    const open = b.classList.toggle('open');
+    t.textContent = open ? '−' : '+';
+}
+function toggleSol(i) {
+    document.getElementById('ts'+i).classList.toggle('open');
+}
+function checkTask(i) {
+    const val = parseFloat(document.getElementById('ti'+i).value.replace(',','.'));
+    const res = document.getElementById('tr'+i);
+    res.style.display = 'block';
+    const correct = TASKS[i].ans.some(a => Math.abs(val - parseFloat(a)) < 0.11);
+    res.className = 'task-result ' + (correct ? 'correct' : 'incorrect');
+    res.textContent = correct ? '✓ Верно' : '✗ Неверно, попробуйте ещё раз';
+}
+
+// ════ TAB SWITCH ════
+function switchTab(name, btn) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'sim') setTimeout(() => { resizeCanvas(); draw(); }, 50);
+    if (name === 'theory') renderKatex();
+}
+
+// ════ SIMULATOR ════
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0;
+
+function resizeCanvas() {
+    const wrapper = canvas.parentElement;
+    W = canvas.width = wrapper.clientWidth;
+    H = canvas.height = wrapper.clientHeight;
+}
+window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+resizeCanvas();
+
+// sliders
+const $ = id => document.getElementById(id);
+$('velocity').oninput = () => { $('vV').textContent = $('velocity').value + ' м/с'; updatePreview(); };
+$('angle').oninput = () => { $('aV').textContent = $('angle').value + '°'; updatePreview(); };
+$('gravity').oninput = () => { $('gV').textContent = $('gravity').value + ' м/с²'; updatePreview(); };
+$('mass').oninput = () => { $('mV').textContent = $('mass').value + ' кг'; };
+$('initialHeight').oninput = () => { $('hV').textContent = $('initialHeight').value + ' м'; updatePreview(); };
+$('projectileColor').oninput = () => { $('colorHex').textContent = $('projectileColor').value; };
+$('dragCoefficient').oninput = () => { $('dV').textContent = parseFloat($('dragCoefficient').value).toFixed(2); updatePreview(); };
+
+let dragEnabled = false;
+function toggleDrag() {
+    dragEnabled = !dragEnabled;
+    const btn = $('dragToggle');
+    btn.classList.toggle('on', dragEnabled);
+    $('dragCoeffSection').style.display = dragEnabled ? 'block' : 'none';
+    updatePreview();
+}
+
+function updatePreview() {
+    const v0 = +$('velocity').value;
+    const a = +$('angle').value * Math.PI / 180;
+    const g = +$('gravity').value;
+    const h0 = +$('initialHeight').value;
+    const v0y = v0 * Math.sin(a);
+    const v0x = v0 * Math.cos(a);
+    const D = v0y*v0y + 2*g*h0;
+    const T = D >= 0 ? (v0y + Math.sqrt(D)) / g : 0;
+    $('pvRange').textContent = (v0x * T).toFixed(1) + ' м';
+    $('pvHeight').textContent = (h0 + v0y*v0y/(2*g)).toFixed(1) + ' м';
+    $('pvTime').textContent = T.toFixed(2) + ' с';
+    $('pvVx').textContent = v0x.toFixed(1) + ' м/с';
+}
+updatePreview();
+
+// projectiles
+let projectiles = [];
+let globalPaused = false;
+let trackedIdx = -1;
+let trackPos = 0;
+
+const PAD = 56;
+
+class Projectile {
+    constructor(v0, ang, g, mass, h0, color, drag, k) {
+        this.v0 = v0; this.ang = ang; this.g = g; this.mass = mass;
+        this.h0 = h0; this.color = color; this.drag = drag; this.k = k;
+        this.id = Date.now() + Math.random();
+        const r = ang * Math.PI / 180;
+        this.v0x = v0 * Math.cos(r);
+        this.v0y = v0 * Math.sin(r);
+        this.vx = this.v0x; this.vy = this.v0y;
+        this.x = 0; this.y = h0;
+        this.t = 0; this.active = true; this.landed = false; this.paused = false;
+        this.trail = [{ x: 0, y: h0, t: 0 }];
+        this.full = [];
+        if (!drag) {
+            const D = this.v0y*this.v0y + 2*g*h0;
+            this.T = D >= 0 ? (this.v0y + Math.sqrt(D)) / g : 5;
+            this.maxY = h0 + this.v0y*this.v0y/(2*g);
+            this.range = this.v0x * this.T;
+        } else { this.T = 5; this.maxY = h0+20; this.range = 50; }
+        this._calcFull();
+    }
+    _calcFull() {
+        if (!this.drag) {
+            for (let i = 0; i <= 300; i++) {
+                const t = i/300 * this.T;
+                const x = this.v0x * t;
+                const y = this.h0 + this.v0y*t - 0.5*this.g*t*t;
+                if (y >= 0) this.full.push({x,y,t});
+            }
+        } else {
+            const dt = 0.02, km = this.k/this.mass;
+            let t=0,x=0,y=this.h0,vx=this.v0x,vy=this.v0y;
+            this.full.push({x,y,t});
+            while (y >= 0 && t < 30) {
+                const ax=-km*vx, ay=-this.g-km*vy;
+                const px=x,py=y,pt=t;
+                vx+=ax*dt; vy+=ay*dt; x+=vx*dt; y+=vy*dt; t+=dt;
+                if (y >= 0) this.full.push({x,y,t});
+                else {
+                    const fr=py/(py-y);
+                    const lx=px+(x-px)*fr, lt=pt+(t-pt)*fr;
+                    this.full.push({x:lx,y:0,t:lt});
+                    this.T=lt; this.range=lx; break;
+                }
+            }
+            this.maxY = Math.max(...this.full.map(p=>p.y));
+        }
+    }
+    update(dt) {
+        if (!this.active || this.paused || globalPaused) return;
+        if (!this.drag) {
+            this.t += dt;
+            if (this.t >= this.T) { this.t=this.T; this.active=false; this.landed=true; this.x=this.range; this.y=0; }
+            else { this.x=this.v0x*this.t; this.y=this.h0+this.v0y*this.t-0.5*this.g*this.t*this.t; }
+        } else {
+            const km=this.k/this.mass, st=Math.ceil(dt/0.01), sdt=dt/st;
+            for (let s=0;s<st;s++) {
+                if (this.landed) break;
+                const ax=-km*this.vx, ay=-this.g-km*this.vy;
+                this.vx+=ax*sdt; this.vy+=ay*sdt;
+                const nx=this.x+this.vx*sdt, ny=this.y+this.vy*sdt;
+                if (ny<=0 && this.y>0) {
+                    const fr=this.y/(this.y-ny);
+                    this.x=this.x+(nx-this.x)*fr; this.y=0; this.t+=sdt*fr;
+                    this.active=false; this.landed=true; break;
+                } else { this.x=nx; this.y=ny; this.t+=sdt; }
+                if (this.t>30) { this.active=false; this.landed=true; break; }
+            }
+        }
+        if (this.y>=0 && (this.trail.length===0||this.t-this.trail[this.trail.length-1].t>0.02))
+            this.trail.push({x:this.x,y:Math.max(0,this.y),t:this.t});
+    }
+    posAt(t) {
+        if (!this.drag) {
+            t=Math.min(t,this.T);
+            return {x:this.v0x*t, y:Math.max(0,this.h0+this.v0y*t-0.5*this.g*t*t), t};
+        }
+        if (!this.full.length) return {x:0,y:this.h0,t:0};
+        t=Math.min(t,this.T);
+        let lo=0,hi=this.full.length-1;
+        while(lo<hi){const m=(lo+hi)>>1; if(this.full[m].t<t)lo=m+1; else hi=m;}
+        const p2=this.full[lo], p1=this.full[Math.max(0,lo-1)];
+        if(p2.t===p1.t) return p1;
+        const f=(t-p1.t)/(p2.t-p1.t);
+        return {x:p1.x+f*(p2.x-p1.x), y:Math.max(0,p1.y+f*(p2.y-p1.y)), t};
+    }
+    velAt(t) {
+        if(!this.drag) return {vx:this.v0x, vy:this.v0y-this.g*t};
+        const idx=Math.round(t/0.02);
+        if(idx>0&&idx<this.full.length-1){
+            const p1=this.full[idx-1],p2=this.full[idx+1],dt2=p2.t-p1.t;
+            if(dt2>0) return {vx:(p2.x-p1.x)/dt2, vy:(p2.y-p1.y)/dt2};
+        }
+        return {vx:this.v0x,vy:this.v0y};
+    }
+    nearest(mx,my,cx,cy) {
+        let best=Infinity,bp=null;
+        for(const p of this.full){
+            const d=Math.hypot(mx-cx(p.x),my-cy(p.y));
+            if(d<best){best=d;bp=p;}
+        }
+        return {p:bp,d:best};
+    }
+}
+
+$('addBtn').onclick=()=>{
+    const p=new Projectile(
+        +$('velocity').value,+$('angle').value,+$('gravity').value,
+        +$('mass').value,+$('initialHeight').value,$('projectileColor').value,
+        dragEnabled,+$('dragCoefficient').value
+    );
+    projectiles.push(p);
+    renderList();
+};
+$('clearBtn').onclick=()=>{ projectiles=[]; trackedIdx=-1; renderList(); };
+$('pauseAllBtn').onclick=()=>{ globalPaused=true; };
+$('resumeAllBtn').onclick=()=>{ globalPaused=false; };
+
+document.addEventListener('keydown',e=>{
+    if(trackedIdx<0||!projectiles[trackedIdx]) return;
+    if(e.key==='ArrowLeft') trackPos=Math.max(0,trackPos-.01);
+    if(e.key==='ArrowRight') trackPos=Math.min(1,trackPos+.01);
+});
+
+function renderList() {
+    const c=$('pList'); c.innerHTML='';
+    projectiles.forEach((p,i)=>{
+        const cur=p.landed?{x:p.range,y:0,t:p.T}:{x:p.x,y:p.y,t:p.t};
+        const sp=p.velAt(p.t); const spd=Math.hypot(sp.vx,sp.vy);
+        const el=document.createElement('div');
+        el.className='p-item';
+        el.innerHTML=`
+            <div class="p-dot" style="background:${p.color}"></div>
+            <div class="p-info">#${i+1} <span>${p.landed?'landed':p.active?'flight':'—'}</span> · v₀=${p.v0} α=${p.ang}°</div>
+            <div class="p-stat">${spd.toFixed(1)} м/с</div>
+            <button class="p-btn ${trackedIdx===i?'active':''}" data-i="${i}">👁</button>
+            <button class="p-btn ${p.paused?'active':''}" data-ip="${i}">${p.paused?'▶':'⏸'}</button>
+            <button class="p-btn rm" data-r="${i}">✕</button>
+        `;
+        c.appendChild(el);
+        el.querySelector('[data-i]').onclick=()=>{trackedIdx=trackedIdx===i?-1:i;trackPos=0;renderList();};
+        el.querySelector('[data-ip]').onclick=()=>{projectiles[i].paused=!projectiles[i].paused;renderList();};
+        el.querySelector('[data-r]').onclick=()=>{
+            if(trackedIdx===i)trackedIdx=-1;
+            else if(trackedIdx>i)trackedIdx--;
+            projectiles.splice(i,1);renderList();
+        };
+    });
+}
+
+// hover
+let hov=null;
+canvas.addEventListener('mousemove',e=>{
+    const r=canvas.getBoundingClientRect();
+    const mx=(e.clientX-r.left)*canvas.width/r.width;
+    const my=(e.clientY-r.top)*canvas.height/r.height;
+    const {cx,cy}=getScale();
+    let best=null,bestD=20;
+    for(const p of projectiles){
+        const {p:pt,d}=p.nearest(mx,my,cx,cy);
+        if(pt&&d<bestD){bestD=d;best={p,pt};}
+    }
+    if(best){
+        hov=best;
+        const tt=$('tooltip');
+        const vel=best.p.velAt(best.pt.t);
+        const spd=Math.hypot(vel.vx,vel.vy);
+        const ek=0.5*best.p.mass*spd*spd;
+        const ep=best.p.mass*best.p.g*best.pt.y;
+        tt.innerHTML=`
+            <div class="tooltip-title">снаряд · t=${best.pt.t.toFixed(2)} с</div>
+            <div class="tooltip-row"><span>x</span><span>${best.pt.x.toFixed(1)} м</span></div>
+            <div class="tooltip-row"><span>y</span><span>${best.pt.y.toFixed(1)} м</span></div>
+            <div class="tooltip-row"><span>|v|</span><span>${spd.toFixed(1)} м/с</span></div>
+            <div class="tooltip-row"><span>Eₖ</span><span>${ek.toFixed(1)} Дж</span></div>
+            <div class="tooltip-row"><span>Eₚ</span><span>${ep.toFixed(1)} Дж</span></div>
+        `;
+        tt.style.display='block';
+        tt.style.left=(e.clientX+16)+'px';
+        tt.style.top=(e.clientY-8)+'px';
+        const cb=$('coordsBar');
+        cb.style.display='block';
+        cb.textContent=`x: ${best.pt.x.toFixed(1)} м  y: ${best.pt.y.toFixed(1)} м  t: ${best.pt.t.toFixed(2)} с`;
+    } else {
+        hov=null;
+        $('tooltip').style.display='none';
+        $('coordsBar').style.display='none';
+    }
+});
+canvas.addEventListener('mouseleave',()=>{
+    hov=null;$('tooltip').style.display='none';$('coordsBar').style.display='none';
+});
+
+function getScale() {
+    const v0=+$('velocity').value,ang=+$('angle').value,g=+$('gravity').value,h0=+$('initialHeight').value;
+    const prev=new Projectile(v0,ang,g,1,h0,'#fff',dragEnabled,+$('dragCoefficient').value);
+    let mX=Math.max(prev.range,1), mY=Math.max(prev.maxY*1.2,1);
+    projectiles.forEach(p=>{mX=Math.max(mX,p.range);mY=Math.max(mY,p.maxY*1.2);});
+    const sx=Math.pow(10,Math.floor(Math.log10(mX)));
+    const sy=Math.pow(10,Math.floor(Math.log10(mY)));
+    mX=Math.ceil(mX/sx)*sx; mY=Math.ceil(mY/sy)*sy;
+    const gW=W-2*PAD, gH=H-2*PAD;
+    const cx=x=>PAD+(x/mX)*gW;
+    const cy=y=>H-PAD-(Math.max(0,Math.min(y,mY))/mY)*gH;
+    return {cx,cy,mX,mY,gW,gH,prev};
+}
+
+function draw() {
+    ctx.clearRect(0,0,W,H);
+    const {cx,cy,mX,mY,gW,gH,prev}=getScale();
+
+    // background subtle grid
+    ctx.strokeStyle='rgba(255,255,255,.03)';
+    ctx.lineWidth=1;
+    for(let i=0;i<=10;i++){
+        const x=PAD+i/10*gW;
+        ctx.beginPath();ctx.moveTo(x,PAD);ctx.lineTo(x,H-PAD);ctx.stroke();
+        const y=PAD+i/10*gH;
+        ctx.beginPath();ctx.moveTo(PAD,y);ctx.lineTo(W-PAD,y);ctx.stroke();
+    }
+
+    // axes
+    ctx.strokeStyle='rgba(255,255,255,.15)';
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(PAD,H-PAD);ctx.lineTo(W-PAD,H-PAD);
+    ctx.moveTo(PAD,H-PAD);ctx.lineTo(PAD,PAD);
+    ctx.stroke();
+
+    // ground fill
+    ctx.fillStyle='rgba(255,255,255,.02)';
+    ctx.fillRect(PAD,H-PAD,gW,PAD);
+
+    // tick labels
+    ctx.font='10px JetBrains Mono, monospace';
+    ctx.fillStyle='rgba(255,255,255,.3)';
+    ctx.textAlign='center';
+    for(let i=0;i<=10;i++){
+        const v=i/10*mX;
+        ctx.fillText(Math.round(v),PAD+i/10*gW,H-PAD+16);
+    }
+    ctx.textAlign='right';
+    for(let i=0;i<=5;i++){
+        const v=i/5*mY;
+        ctx.fillText(Math.round(v),PAD-6,H-PAD-i/5*gH+4);
+    }
+
+    // preview trajectory (dashed)
+    if(prev.full.length>0){
+        ctx.beginPath();
+        ctx.setLineDash([4,6]);
+        ctx.strokeStyle='rgba(255,255,255,.12)';
+        ctx.lineWidth=1.5;
+        let f=true;
+        for(const p of prev.full){if(f){ctx.moveTo(cx(p.x),cy(p.y));f=false;}else ctx.lineTo(cx(p.x),cy(p.y));}
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // launch arrow — tangent to trajectory at t=0, correct for axis scaling
+        if(prev.full.length>1){
+            const p0=prev.full[0], p1=prev.full[Math.min(3,prev.full.length-1)];
+            const dx=cx(p1.x)-cx(p0.x), dy=cy(p1.y)-cy(p0.y);
+            const mag=Math.hypot(dx,dy)||1;
+            const len=44;
+            const ux=dx/mag, uy=dy/mag;
+            const ox=cx(p0.x), oy=cy(p0.y);
+            const ex=ox+ux*len, ey=oy+uy*len;
+            // arrowhead
+            const hw=6, hl=10;
+            const nx=-uy, ny=ux; // normal
+            ctx.strokeStyle=$('projectileColor').value+'bb';
+            ctx.fillStyle=$('projectileColor').value+'bb';
+            ctx.lineWidth=2;
+            ctx.beginPath();
+            ctx.moveTo(ox,oy);
+            ctx.lineTo(ex-ux*hl,ey-uy*hl);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(ex,ey);
+            ctx.lineTo(ex-ux*hl+nx*hw, ey-uy*hl+ny*hw);
+            ctx.lineTo(ex-ux*hl-nx*hw, ey-uy*hl-ny*hw);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    // projectiles
+    projectiles.forEach((p,i)=>{
+        // full path (faint)
+        if(p.full.length>1){
+            ctx.beginPath(); ctx.setLineDash([3,5]);
+            ctx.strokeStyle=p.color+'4a'; ctx.lineWidth=1.5;
+            let f=true;
+            for(const pt of p.full){if(f){ctx.moveTo(cx(pt.x),cy(pt.y));f=false;}else ctx.lineTo(cx(pt.x),cy(pt.y));}
+            ctx.stroke(); ctx.setLineDash([]);
+        }
+        // actual trail
+        if(p.trail.length>1){
+            ctx.beginPath();
+            ctx.strokeStyle=p.color; ctx.lineWidth=2;
+            let f=true;
+            for(const pt of p.trail){if(f){ctx.moveTo(cx(pt.x),cy(pt.y));f=false;}else ctx.lineTo(cx(pt.x),cy(pt.y));}
+            ctx.stroke();
+        }
+        // projectile dot
+        let dx,dy;
+        if(trackedIdx===i){
+            const pos=p.posAt(trackPos*p.T);
+            dx=pos.x;dy=pos.y;
+        } else { dx=p.x;dy=Math.max(0,p.y); }
+        const sz=4+p.mass*1.2;
+        ctx.shadowColor=p.color; ctx.shadowBlur=12;
+        ctx.fillStyle=p.color;
+        ctx.beginPath();ctx.arc(cx(dx),cy(dy),sz,0,Math.PI*2);ctx.fill();
+        ctx.shadowBlur=0;
+        // landed X
+        if(p.landed && trackedIdx!==i){
+            ctx.strokeStyle=p.color+'80'; ctx.lineWidth=1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx(dx)-sz,cy(0)-sz);ctx.lineTo(cx(dx)+sz,cy(0)+sz);
+            ctx.moveTo(cx(dx)+sz,cy(0)-sz);ctx.lineTo(cx(dx)-sz,cy(0)+sz);
+            ctx.stroke();
+        }
+    });
+
+    // hover crosshair
+    if(hov){
+        const {pt}=hov;
+        ctx.strokeStyle='rgba(240,192,64,.6)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+        ctx.beginPath();ctx.moveTo(cx(pt.x),cy(pt.y));ctx.lineTo(cx(pt.x),H-PAD);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(cx(pt.x),cy(pt.y));ctx.lineTo(PAD,cy(pt.y));ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle='#f0c040'; ctx.shadowColor='#f0c040'; ctx.shadowBlur=8;
+        ctx.beginPath();ctx.arc(cx(pt.x),cy(pt.y),4,0,Math.PI*2);ctx.fill();
+        ctx.shadowBlur=0;
+    }
+
+    // update clock
+    const living=projectiles.filter(p=>p.active&&!p.paused&&!globalPaused);
+    if(living.length>0) $('simTime').textContent='t = '+living[0].t.toFixed(2)+' s';
+}
+
+function renderKatex() {
+    if (typeof katex === 'undefined') { setTimeout(renderKatex, 100); return; }
+    // display math
+    document.querySelectorAll('.dm[data-tex]').forEach(el => {
+        try {
+            katex.render(el.getAttribute('data-tex'), el, {
+                displayMode: true,
+                throwOnError: false,
+                output: 'html'
+            });
+        } catch(e) { el.textContent = el.getAttribute('data-tex'); }
+    });
+    // inline math
+    document.querySelectorAll('.im[data-tex]').forEach(el => {
+        try {
+            katex.render(el.getAttribute('data-tex'), el, {
+                displayMode: false,
+                throwOnError: false,
+                output: 'html'
+            });
+        } catch(e) { el.textContent = el.getAttribute('data-tex'); }
+    });
+}
+
+let _lastTime=0;
+function loop(ts){
+    const dt=Math.min((ts-_lastTime)/1000, 0.05);
+    _lastTime=ts;
+    projectiles.forEach(p=>p.update(dt));
+    renderList();
+    draw();
+    requestAnimationFrame(loop);
+document.addEventListener('DOMContentLoaded', renderKatex);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
